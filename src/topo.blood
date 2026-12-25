@@ -1,0 +1,293 @@
+namespace folio.topo
+
+@derive(Copy)
+pub struct Point { x: f64, y: f64 }
+
+@derive(Copy)
+struct Snapped { x: i64, y: i64 }
+
+@derive(Copy)
+struct Segment { a: Point, b: Point }
+
+struct Chain { d: str, len: f64, dist: f64 }
+
+pub struct View {
+    seed: str
+    w: f64
+    h: f64
+    cx: f64
+    cy: f64
+    cell: f64
+    max: u64
+    zoom: f64
+    precision: u64
+}
+
+const BANDS: f64 = 11.0
+const LOW32: u64 = 4294967295
+
+struct Random { a: u64 }
+
+fn Random.new(seed: str) -> Random {
+    let h: u64 = 2166136261
+    for i in 0..seed.len() {
+        h = ((h ^ seed.byte(i).to_u64()) * 16777619) & LOW32
+    }
+    Random { a: h }
+}
+
+fn Random.next(mut r: Random) -> f64 {
+    r.a = (r.a + 1831565813) & LOW32
+    let t = r.a
+    t = ((t ^ (t >> 15)) * (t | 1)) & LOW32
+    t = t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & LOW32)) & LOW32)
+    (t ^ (t >> 14)).to_f64() / 4294967296.0
+}
+
+fn nearest(x: f64) -> i64 { std.f64.floor(x + 0.5).to_i64() }
+
+fn key(p: Point) -> i64 { nearest(p.x * 100.0) * 10000000 + nearest(p.y * 100.0) }
+
+fn trace(f: Vec<f64>, cols: u64, rows: u64, cell: f64, level: f64) -> Vec<Segment> {
+    let segs: Vec<Segment> = []
+    for j in 0..rows - 1 {
+        for i in 0..cols - 1 {
+            let a = f[j * cols + i]
+            let b = f[j * cols + i + 1]
+            let c = f[(j + 1) * cols + i + 1]
+            let d = f[(j + 1) * cols + i]
+            let idx: u64 = 0
+            if a > level { idx += 8 }
+            if b > level { idx += 4 }
+            if c > level { idx += 2 }
+            if d > level { idx += 1 }
+            if idx == 0 || idx == 15 { continue }
+            let x = i.to_f64() * cell
+            let y = j.to_f64() * cell
+            let top = Point { x: x + (level - a) / (b - a) * cell, y }
+            let right = Point { x: x + cell, y: y + (level - b) / (c - b) * cell }
+            let bottom = Point { x: x + (level - d) / (c - d) * cell, y: y + cell }
+            let left = Point { x, y: y + (level - a) / (d - a) * cell }
+            match idx {
+                1 | 14 => segs.push(Segment { a: left, b: bottom })
+                2 | 13 => segs.push(Segment { a: bottom, b: right })
+                3 | 12 => segs.push(Segment { a: left, b: right })
+                4 | 11 => segs.push(Segment { a: top, b: right })
+                6 | 9 => segs.push(Segment { a: top, b: bottom })
+                7 | 8 => segs.push(Segment { a: left, b: top })
+                5 => {
+                    segs.push(Segment { a: left, b: top })
+                    segs.push(Segment { a: bottom, b: right })
+                }
+                _ => {
+                    segs.push(Segment { a: top, b: right })
+                    segs.push(Segment { a: left, b: bottom })
+                }
+            }
+        }
+    }
+    segs
+}
+
+fn join_key(mut ends: Map<i64, Vec<u64>>, k: i64, n: u64) {
+    let list = ends.get(k) ?? []
+    list.push(n)
+    ends.insert(k, move list)
+}
+
+fn walk(segs: Vec<Segment>, ends: Map<i64, Vec<u64>>, mut used: Vec<bool>, from: Point) -> Vec<Point> {
+    let pts: Vec<Point> = []
+    let at = from
+    while true {
+        let next: Option<u64> = .None
+        if ends.get_view(key(at)) is .Some(list) {
+            for n in list.view_of() {
+                if !used[n] {
+                    next = .Some(n)
+                    break
+                }
+            }
+        }
+        let .Some(n) = next else { break }
+        used[n] = true
+        let s = segs[n]
+        at = if key(s.a) == key(at) { s.b } else { s.a }
+        pts.push(at)
+    }
+    pts
+}
+
+fn contours(v: View) -> Vec<Chain> {
+    let random = Random.new(v.seed)
+    let off_x = random.next() * 40.0 - 20.0
+    let off_y = random.next() * 40.0 - 20.0
+    let aspect = v.w / v.h
+    let cols = std.f64.ceil(v.w / v.cell).to_u64() + 1
+    let rows = std.f64.ceil(v.h / v.cell).to_u64() + 1
+    let f: Vec<f64> = Vec.with_capacity(cols * rows)
+    let lo = std.f64.INFINITY
+    let hi = std.f64.NEG_INFINITY
+    for j in 0..rows {
+        let y = 1.0 - std.f64.min(1.0, j.to_f64() * v.cell / v.h)
+        for i in 0..cols {
+            let x = std.f64.min(1.0, i.to_f64() * v.cell / v.w)
+            let n = folio.noise.field(x * aspect * v.zoom + off_x, y * v.zoom + off_y, folio.noise.STILL_T)
+            lo = std.f64.min(lo, n)
+            hi = std.f64.max(hi, n)
+            f.push(n)
+        }
+    }
+    let out: Vec<Chain> = []
+    let k = std.f64.ceil(lo * BANDS - 0.5)
+    while k + 0.5 <= hi * BANDS {
+        let segs = trace(f, cols, rows, v.cell, (k + 0.5) / BANDS)
+        k += 1.0
+        let ends: Map<i64, Vec<u64>> = Map.new()
+        for n in 0..segs.len() {
+            join_key(mut ends, key(segs[n].a), n)
+            join_key(mut ends, key(segs[n].b), n)
+        }
+        let used = Vec.filled(segs.len(), false)
+        for n in 0..segs.len() {
+            if used[n] { continue }
+            used[n] = true
+            let s = segs[n]
+            let tail = walk(segs, ends, mut used, s.b)
+            let pts = walk(segs, ends, mut used, s.a)
+            pts.reverse()
+            pts.push(s.a)
+            pts.push(s.b)
+            for p in tail { pts.push(p) }
+            if pts.len() < 4 { continue }
+            out.push(measure(pts, v))
+        }
+    }
+    out.sort_by { (a: Chain, b: Chain) -> Ordering => descending(a.len, b.len) }
+    out.truncate(v.max)
+    out.sort_by { (a: Chain, b: Chain) -> Ordering => descending(b.dist, a.dist) }
+    out
+}
+
+fn descending(a: f64, b: f64) -> Ordering {
+    if a > b { .Less } else if a < b { .Greater } else { .Equal }
+}
+
+fn measure(pts: Vec<Point>, v: View) -> Chain {
+    let len = 0.0
+    let mx = 0.0
+    let my = 0.0
+    for i in 0..pts.len() {
+        if i > 0 { len += std.f64.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) }
+        mx += pts[i].x
+        my += pts[i].y
+    }
+    let n = pts.len().to_f64()
+    let closed = key(pts[0]) == key(pts[pts.len() - 1])
+    Chain { d: smooth(pts, closed, v.precision), len, dist: std.f64.hypot(mx / n - v.cx, my / n - v.cy) }
+}
+
+fn push_num(mut d: str, n: i64, precision: u64, spaced: bool) {
+    let size = if n < 0 { 0 - n } else { n }
+    if n < 0 { d.push("-") } else if spaced { d.push(" ") }
+    if precision == 0 {
+        d.push("$size")
+        return
+    }
+    let whole = size / 10
+    let tenth = size % 10
+    if whole > 0 || tenth == 0 { d.push("$whole") }
+    if tenth > 0 { d.push(".$tenth") }
+}
+
+fn snap(p: Point, unit: f64) -> Snapped { Snapped { x: nearest(p.x * unit), y: nearest(p.y * unit) } }
+
+fn middle(a: Point, b: Point, unit: f64) -> Snapped {
+    snap(Point { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0 }, unit)
+}
+
+fn smooth(pts: Vec<Point>, closed: bool, precision: u64) -> str {
+    let unit = if precision == 0 { 1.0 } else { 10.0 }
+    let n = if closed { pts.len() - 1 } else { pts.len() }
+    let at = if closed { middle(pts[n - 1], pts[0], unit) } else { snap(pts[0], unit) }
+    let d = "M"
+    push_num(mut d, at.x, precision, false)
+    push_num(mut d, at.y, precision, true)
+    let first: u64 = if closed { 0 } else { 1 }
+    let last = if closed { n } else { n - 1 }
+    for i in first..last {
+        let c = snap(pts[i], unit)
+        let to = middle(pts[i], pts[(i + 1) % n], unit)
+        d.push("q")
+        push_num(mut d, c.x - at.x, precision, false)
+        push_num(mut d, c.y - at.y, precision, true)
+        push_num(mut d, to.x - at.x, precision, true)
+        push_num(mut d, to.y - at.y, precision, true)
+        at = to
+    }
+    if closed {
+        d.push("Z")
+    } else {
+        let end = snap(pts[n - 1], unit)
+        d.push("l")
+        push_num(mut d, end.x - at.x, precision, false)
+        push_num(mut d, end.y - at.y, precision, true)
+    }
+    d
+}
+
+fn faded(v: View, floor: f64) -> str {
+    let reach = std.f64.hypot(v.w, v.h) * 0.75
+    let out = ""
+    for c in contours(v) {
+        let opacity = std.f64.max(floor, 1.0 - c.dist / reach)
+        let cents = nearest(opacity * 100.0)
+        let pad = if cents % 100 < 10 { "0" } else { "" }
+        out.push("<path opacity=\"${cents / 100}.$pad${cents % 100}\" d=\"${c.d}\"/>")
+    }
+    out
+}
+
+pub fn backdrop(name: str, w: f64, h: f64, cx: f64, cy: f64, lines: u64) -> str {
+    faded(View { seed: name.clone(), w, h, cx, cy, cell: 22.0, max: lines + 6, zoom: 1.0, precision: 0 }, 0.1)
+}
+
+pub fn cover(seed: str) -> str {
+    faded(View { seed: seed.clone(), w: 600.0, h: 420.0, cx: 380.0, cy: 330.0, cell: 12.0, max: 20, zoom: 0.7, precision: 1 }, 0.12)
+}
+
+pub fn card(seed: str) -> str {
+    let v = View { seed: seed.clone(), w: 420.0, h: 320.0, cx: 330.0, cy: 290.0, cell: 20.0, max: 9, zoom: 0.4, precision: 1 }
+    let out = ""
+    let chains = contours(v)
+    for i in 0..chains.len() {
+        out.push("<path pathLength=\"1\" style=\"--i:$i\" d=\"${chains[i].d}\"/>")
+    }
+    out
+}
+
+pub struct Stratum { fill: str, edge: str, lines: Vec<str> }
+
+fn wave(mut random: Random, base: f64, amp: f64) -> str {
+    let p0 = random.next() * 6.28
+    let p1 = random.next() * 6.28
+    let p2 = random.next() * 6.28
+    let f0 = 1.0 + random.next() * 1.5
+    let f1 = 2.5 + random.next() * 2.0
+    let f2 = 5.0 + random.next() * 3.0
+    let pts: Vec<Point> = []
+    for i in 0..51u64 {
+        let x = i.to_f64() * 20.0
+        let t = x / 1000.0 * std.f64.PI * 2.0
+        let y = 0.55 * std.f64.sin(f0 * t + p0) + 0.3 * std.f64.sin(f1 * t + p1) + 0.15 * std.f64.sin(f2 * t + p2)
+        pts.push(Point { x, y: base + amp * y })
+    }
+    smooth(pts, false, 1)
+}
+
+pub fn stratum(seed: str, flat: bool) -> Stratum {
+    let random = Random.new(seed)
+    let edge = if flat { "M0 0H1000" } else { wave(mut random, 10.0, 5.0) }
+    let upper = wave(mut random, 37.0, 4.0)
+    let lower = wave(mut random, 70.0, 4.0)
+    Stratum { fill: "${edge}V175H0Z", edge, lines: [upper, lower] }
+}

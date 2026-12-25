@@ -1,0 +1,205 @@
+/// `*text*` is an accent and `**text**` is bold; everything else is escaped.
+namespace folio.content
+
+pub const SITE: str = "https://example.com"
+pub const BRAND: str = "alexmorgan"
+pub const FIRST: str = "Alex"
+pub const LAST: str = "Morgan"
+pub const INITIALS: str = "AM"
+pub const ROLE: str = "Full-stack Engineer"
+pub const EMPLOYER: str = "Northwind Labs"
+pub const SCHOOL: str = "University of Example"
+pub const EMAIL: str = "hello@example.com"
+pub const PHONE: str = "+351 555 0100"
+pub const CITY: str = "Lisbon"
+pub const PLACE: str = "Lisbon, PT"
+pub const COUNTRY: str = "PT"
+pub const TIME_ZONE: str = "Europe/Lisbon"
+pub const TITLE: str = "Alex Morgan · Full-stack React & Next.js Engineer"
+pub const DESCRIPTION: str = "Full-stack engineer in Lisbon building fast, accessible web apps with React, Next.js, Node.js, TypeScript and Postgres. Case studies, blog and résumé."
+pub const EYEBROW: str = "// Full-stack Engineer · Portfolio ’26"
+pub const TAGLINE: str = "I build *fast, accessible web apps*, from database schema to UI, with React, Next.js, Node.js and Postgres."
+pub const CURRENTLY: str = "Full-stack engineer at Northwind Labs"
+pub const STATUS: str = "Open to work"
+pub const STATUS_LONG: str = "Open to full-stack & frontend roles"
+pub const LEAD: str = "Five years of shipping production web apps, and owning them *end to end* when they break."
+pub const EXPERIENCE: str = "Two roles, one habit: owning the whole feature, and the incident when it happens."
+pub const APPS: str = "20+"
+pub const INVITE: str = "Let’s build something *great.*"
+
+pub fn school() -> School {
+    School { degree: "B.Sc., Computer Science", grade: "8.5", scale: "GPA", seed: "education" }
+}
+
+pub fn feature() -> Feature {
+    Feature {
+        topic: "Engineering"
+        minutes: 5
+        excerpt: "How to move a legacy single-page app to Next.js without a big-bang rewrite."
+        command: "next build"
+        output: "42 routes, one at a time"
+        checks: ["old app still running", "zero downtime"]
+    }
+}
+
+pub struct School { degree: str, grade: str, scale: str, seed: str }
+pub struct Feature { topic: str, minutes: u64, excerpt: str, command: str, output: str, checks: Vec<str> }
+pub struct Section { num: str, id: str, label: str }
+pub struct Social { id: str, name: str, href: str, handle: str, caption: str, seed: str }
+pub struct Pair { value: str, label: str }
+pub struct Stat { count: u64, suffix: str, label: str }
+pub struct Study { slug: str, title: str, summary: str, label: str, tags: Vec<str>, inline: Vec<Pair>, preview: str, metrics: Vec<Pair> }
+@derive(Copy)
+pub struct Month { year: i64, month: i64 }
+pub struct Role { company: str, title: str, logo: str, start: Month, end: Option<Month>, place: str, kpis: Vec<Pair>, points: Vec<str>, tags: Vec<str> }
+pub struct Layer { name: str, role: str, tools: Vec<str> }
+pub struct Post { num: str, slug: str, title: str, date: str, tags: Vec<str> }
+
+fn words(list: str) -> Vec<str> { list.split(" | ") }
+
+pub fn sections() -> Vec<Section> {
+    [
+        Section { num: "01", id: "about", label: "About" },
+        Section { num: "02", id: "work", label: "Work" },
+        Section { num: "03", id: "experience", label: "Experience" },
+        Section { num: "04", id: "toolkit", label: "Toolkit" },
+        Section { num: "05", id: "blog", label: "Blog" },
+        Section { num: "06", id: "contact", label: "Contact" },
+    ]
+}
+
+pub fn socials() -> Vec<Social> {
+    [
+        Social { id: "github", name: "GitHub", href: "https://github.com/your-username", handle: "@your-username", caption: "Code & side projects", seed: "profile-github" },
+        Social { id: "linkedin", name: "LinkedIn", href: "https://www.linkedin.com/in/your-profile/", handle: "your-profile", caption: "Career & updates", seed: "profile-linkedin" },
+        Social { id: "dailydev", name: "daily.dev", href: "https://daily.dev/your-username", handle: "@your-username", caption: "What I read and share", seed: "profile-dailydev" },
+    ]
+}
+
+pub fn marquee() -> Vec<str> {
+    words("React | Next.js | Node.js | TypeScript | PostgreSQL | Accessibility | Web performance")
+}
+
+pub fn facts() -> Vec<Pair> {
+    [
+        Pair { label: "Based in", value: "Lisbon, Portugal" },
+        Pair { label: "Focus", value: "Full-stack · Performance · Accessibility" },
+        Pair { label: "Studied", value: "B.Sc. Computer Science" },
+    ]
+}
+
+pub fn about() -> Vec<str> {
+    [
+        "At Northwind Labs, I lead the web platform for a booking product used by thousands of small businesses: the Next.js front end, the Node.js API and the Postgres schema underneath.",
+        "I take production issues from root cause to fix to documentation, and share what I learn across teams. Before that, at a small studio, I shipped client sites across retail, media and education.",
+    ]
+}
+
+pub fn stats() -> Vec<Stat> {
+    [
+        Stat { count: 5, suffix: "yrs", label: "Production experience" },
+        Stat { count: 20, suffix: "+", label: "Production apps shipped" },
+        Stat { count: 40, suffix: "%", label: "Faster apps, via SSR/SSG & caching" },
+        Stat { count: 100, suffix: "", label: "Lighthouse accessibility score" },
+    ]
+}
+
+pub fn studies() -> Vec<Study> {
+    [
+        Study {
+            slug: "booking-platform-rebuild"
+            title: "Booking Platform Rebuild"
+            summary: "Moving a booking product used by thousands of small businesses from a legacy SPA to Next.js, without downtime."
+            label: "Product · Next.js"
+            tags: words("Next.js | PostgreSQL | Migration")
+            inline: [Pair { value: "52%", label: "Load time" }, Pair { value: "0", label: "Downtime" }]
+            preview: "Impact"
+            metrics: [Pair { value: "52%", label: "Faster first load" }, Pair { value: "0", label: "Minutes of downtime" }, Pair { value: "3", label: "Months, route by route" }]
+        },
+        Study {
+            slug: "accessible-design-system"
+            title: "Accessible Design System"
+            summary: "A small React component library that made accessible patterns the default for five product teams."
+            label: "Accessibility · UI"
+            tags: words("React | Accessibility | Storybook")
+            inline: [Pair { value: "20", label: "Components" }, Pair { value: "5", label: "Teams" }]
+            preview: "Impact"
+            metrics: [Pair { value: "20", label: "Components" }, Pair { value: "5", label: "Teams adopted it" }]
+        },
+        Study {
+            slug: "studio-client-sites"
+            title: "Studio Client Sites"
+            summary: "Fast, easy-to-edit marketing sites for retail, media and education clients."
+            label: "Client work"
+            tags: words("Next.js | CMS | SEO")
+            inline: [Pair { value: "15+", label: "Sites" }]
+            preview: "Highlights"
+            metrics: [Pair { value: "15+", label: "Sites shipped" }, Pair { value: "95+", label: "Lighthouse performance" }]
+        },
+    ]
+}
+
+pub fn roles() -> Vec<Role> {
+    [
+        Role {
+            company: "Northwind Labs"
+            title: "Senior Full-stack Engineer"
+            logo: "NL"
+            start: Month { year: 2023, month: 2 }
+            end: .None
+            place: "Lisbon, Portugal"
+            kpis: [Pair { value: "52%", label: "Faster first load" }, Pair { value: "5", label: "Teams on the design system" }]
+            points: [
+                "Lead the **web platform** for a booking product: Next.js front end, Node.js API and Postgres schema.",
+                "Migrated the legacy single-page app to **Next.js** route by route, with zero downtime.",
+                "Built an **accessible design system** now used by five product teams.",
+            ]
+            tags: words("Next.js | React | Node.js | PostgreSQL | Playwright")
+        },
+        Role {
+            company: "Pine & Pixel Studio"
+            title: "Web Developer"
+            logo: "PP"
+            start: Month { year: 2021, month: 1 }
+            end: .Some(Month { year: 2023, month: 1 })
+            place: "Porto, Portugal"
+            kpis: [Pair { value: "15+", label: "Client sites shipped" }]
+            points: [
+                "Shipped **15+ client sites** across retail, media and education.",
+                "Built the studio's shared **Next.js starter**, cutting setup for each new site to a day.",
+            ]
+            tags: words("Next.js | React | Headless CMS | Vercel")
+        },
+    ]
+}
+
+pub fn layers() -> Vec<Layer> {
+    [
+        Layer { name: "Surface", role: "Core stack", tools: words("React | Next.js | Node.js | NestJS | TypeScript | Tailwind") },
+        Layer { name: "Frontend", role: "UI layer", tools: words("Redux Toolkit | TanStack Query v5 | Jotai | Radix UI | Framer Motion | Tailwind v4") },
+        Layer { name: "Backend & APIs", role: "Service layer", tools: words("Express | REST | GraphQL | RBAC & Auth | Webhooks | React Hook Form + Zod | SSR / SSG") },
+        Layer { name: "Data", role: "Persistence", tools: words("PostgreSQL 17 | Aurora PostgreSQL | DynamoDB | MongoDB | MySQL") },
+        Layer { name: "Cloud & DevOps", role: "Infrastructure", tools: words("Lambda | API Gateway | S3 | SQS / SNS | Serverless | Docker | CI/CD") },
+        Layer { name: "Testing & Tools", role: "Quality", tools: words("Vitest | Jest | Postman | Git | GitHub") },
+        Layer { name: "Practice", role: "The core", tools: words("Microservices | Code reviews | Technical docs | Production support | Agile / Scrum") },
+    ]
+}
+
+pub const POST_COUNT: u64 = 3
+
+pub fn posts() -> Vec<Post> {
+    [
+        Post { num: "03", slug: "nextjs-route-by-route", title: "Migrating to Next.js one route at a time", date: "Dec 2026", tags: words("Next.js | React") },
+        Post { num: "02", slug: "indexes-that-pay-rent", title: "Postgres indexes that pay their rent", date: "Nov 2026", tags: words("PostgreSQL | Performance") },
+        Post { num: "01", slug: "dialogs-done-right", title: "Accessible dialogs, done right", date: "Oct 2026", tags: words("Accessibility | React") },
+    ]
+}
+
+pub fn topics() -> Vec<Pair> {
+    [
+        Pair { value: "role", label: "A full-time role" },
+        Pair { value: "freelance", label: "Freelance work" },
+        Pair { value: "collab", label: "Collaboration" },
+        Pair { value: "hi", label: "Just saying hi" },
+    ]
+}

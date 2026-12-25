@@ -1,0 +1,435 @@
+namespace folio.page
+
+fn full_name() -> str { "${folio.content.FIRST} ${folio.content.LAST}" }
+
+fn head(css: str) -> str {
+    let title = folio.markup.esc(folio.content.TITLE)
+    let about = folio.markup.esc(folio.content.DESCRIPTION)
+    let site = folio.content.SITE
+    let brand = folio.content.BRAND
+    let name = full_name()
+    """
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>$title</title>
+    <meta name="description" content="$about">
+    <meta name="author" content="$name">
+    <meta name="theme-color" content="#0b0b0d">
+    <meta name="generator" content="Blood">
+    <link rel="canonical" href="$site/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="$brand">
+    <meta property="og:title" content="$title">
+    <meta property="og:description" content="$about">
+    <meta property="og:url" content="$site/">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+    <script>(function(){var d=document.documentElement;try{if(localStorage.getItem("theme")==="light")d.dataset.theme="light"}catch(e){}if(!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("js-motion")})()</script>
+    <style>$css</style>
+    <script src="site.js" defer></script>
+    ${person()}
+    """
+}
+
+fn person() -> str {
+    let links: Vec<str> = []
+    for s in folio.content.socials() { links.push("\"${s.href}\"") }
+    let same = std.text.join(links, ",")
+    let site = folio.content.SITE
+    """
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","@id":"$site/#person","name":"${full_name()}","alternateName":["${folio.content.FIRST}","${folio.content.BRAND}"],"jobTitle":"${folio.content.ROLE}","url":"$site/","address":{"@type":"PostalAddress","addressLocality":"${folio.content.CITY}","addressCountry":"${folio.content.COUNTRY}"},"worksFor":{"@type":"Organization","name":"${folio.content.EMPLOYER}"},"alumniOf":{"@type":"CollegeOrUniversity","name":"${folio.content.SCHOOL}"},"sameAs":[$same]}</script>
+    """
+}
+
+fn resume() -> str { "${folio.content.SITE}/resume" }
+
+fn header() -> str {
+    let dock = ""
+    for s in folio.content.sections() {
+        if s.id == "toolkit" { continue }
+        dock.push("<a href=\"#${s.id}\" data-target=\"${s.id}\"><span class=\"dn\">${s.num}</span>${s.label}</a>")
+    }
+    let social = ""
+    for s in folio.content.socials() {
+        if s.id == "dailydev" { continue }
+        social.push("<a class=\"icon-btn social-btn\" href=\"${s.href}\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"${s.name} profile\" title=\"${s.name}\">${folio.markup.logo(s.id)}</a>")
+    }
+    let sun = folio.markup.icon("sun", "1.8")
+    let moon = folio.markup.icon("moon", "1.8")
+    """
+    <header class="header gutter" data-header>
+    <a class="brand" aria-label="${folio.content.BRAND}, home" href="#top">${folio.content.BRAND}<i></i></a>
+    <nav class="dock" aria-label="Primary" data-dock><span class="dock-ind" aria-hidden="true"></span>$dock</nav>
+    <div class="header-actions">
+    $social<span class="hdr-sep" aria-hidden="true"></span>
+    <button class="theme-switch" type="button" role="switch" aria-checked="true" aria-label="Dark theme"><span class="ts-ic ts-ic-sun" aria-hidden="true">$sun</span><span class="ts-ic ts-ic-moon" aria-hidden="true">$moon</span><span class="ts-knob" aria-hidden="true"><span class="ts-k-sun">$sun</span><span class="ts-k-moon">$moon</span></span></button>
+    ${folio.markup.pill("Résumé", resume(), "pill-solid", "download")}
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu" data-menu-btn><span></span><span></span></button>
+    </div>
+    </header>
+    """
+}
+
+fn menu() -> str {
+    let links = ""
+    for s in folio.content.sections() {
+        links.push("<a href=\"#${s.id}\"><span class=\"mi\">${s.num}</span><span class=\"ml\"><span data-text=\"${s.label}\">${s.label}</span></span><span class=\"ma\" aria-hidden=\"true\">↘</span></a>")
+    }
+    let elsewhere = ""
+    for s in folio.content.socials() {
+        elsewhere.push("<a href=\"${s.href}\" target=\"_blank\" rel=\"noreferrer\">${s.name} ${folio.markup.arrow("out")}</a>")
+    }
+    let mail = folio.content.EMAIL
+    let lines = folio.markup.art("static-topo menu-topo", "0 0 1200 700", "menu")
+    """
+    <div class="menu" id="menu" data-open="false" aria-hidden="true" inert>
+    $lines
+    <div class="menu-inner gutter">
+    <nav class="menu-links" aria-label="Menu">$links</nav>
+    <aside class="menu-side">
+    <div class="ms-block"><p class="eyebrow">Say hello</p><a class="ms-mail" href="mailto:$mail">$mail</a></div>
+    <div class="ms-block"><p class="eyebrow">Elsewhere</p><div class="ms-links">$elsewhere<a href="${resume()}">Résumé ${folio.markup.arrow("download")}</a></div></div>
+    <div class="ms-block ms-row"><div><p class="eyebrow">${folio.content.CITY}</p><p class="ms-v"><span data-clock="${folio.content.TIME_ZONE}">${folio.content.CITY}</span></p></div><span class="status"><span class="dot" aria-hidden="true"></span><span class="status-v">${folio.content.STATUS}</span></span></div>
+    </aside>
+    </div>
+    </div>
+    """
+}
+
+fn hero() -> str {
+    let social = ""
+    for s in folio.content.socials() {
+        social.push("<a href=\"${s.href}\" target=\"_blank\" rel=\"noreferrer\">${folio.markup.logo(s.id)}<span>${s.name}</span></a>")
+    }
+    """
+    <section class="hero" id="top" data-hero data-name-reveal>
+    <div class="hero-still" aria-hidden="true"></div>
+    <div class="hero-inner gutter" data-hero-inner>
+    <div class="hero-top eyebrow" data-hero-hide><span>${folio.markup.esc(folio.content.EYEBROW)}</span></div>
+    <h1 class="hero-name" aria-label="${full_name()}"><span class="l1" aria-hidden="true"><span>${folio.content.FIRST}</span></span><span class="l2" aria-hidden="true"><span>${folio.content.LAST}</span></span></h1>
+    <div class="hero-bottom">
+    <p class="hero-tagline muted" data-hero-hide>${folio.markup.accent(folio.content.TAGLINE)}</p>
+    <div class="now" data-hero-hide><span class="eyebrow muted">Currently</span><span class="now-line"><span class="dot" aria-hidden="true"></span>${folio.markup.esc(folio.content.CURRENTLY)}</span>
+    <span class="hero-social">$social<a class="hero-resume" href="${resume()}">${folio.markup.arrow("download")}<span>Résumé</span></a></span></div>
+    <div class="hero-ctas" data-hero-hide>${folio.markup.pill("View work", "#work", "pill-accent pill-lg", "into")}${folio.markup.pill("Get in touch", "#contact", "pill-ghost pill-lg")}</div>
+    </div>
+    </div>
+    <span class="scroll-cue" aria-hidden="true"></span>
+    </section>
+    """
+}
+
+fn marquee() -> str {
+    let run = ""
+    for item in folio.content.marquee() { run.push("<span>${folio.markup.esc(item)}</span><b>✦</b>") }
+    "<div class=\"marquee\" aria-hidden=\"true\"><div class=\"marquee-track\">$run$run</div></div>\n"
+}
+
+fn eyebrow(num: str, label: str) -> str { "<p class=\"eyebrow\" data-reveal>$num / $label</p>" }
+
+fn about() -> str {
+    let facts = ""
+    for f in folio.content.facts() {
+        facts.push("<div class=\"fact\"><dt class=\"eyebrow\">${f.label}</dt><dd>${folio.markup.esc(f.value)}</dd></div>")
+    }
+    let body = ""
+    for p in folio.content.about() { body.push("<p data-reveal>${folio.markup.esc(p)}</p>") }
+    let stats = ""
+    for s in folio.content.stats() {
+        stats.push("<div class=\"stat\" data-reveal><div class=\"stat-num\"><span data-count=\"${s.count}\">${s.count}</span><sup>${s.suffix}</sup></div><p>${folio.markup.esc(s.label)}</p></div>")
+    }
+    """
+    <section class="section gutter" id="about">
+    <div class="about-grid">
+    <div class="about-facts" data-reveal><p class="eyebrow accent">01 / About</p><dl>$facts</dl></div>
+    <div class="about-main">
+    <p class="about-lead" data-split>${folio.markup.accent(folio.content.LEAD)}</p>
+    <div class="about-body">$body</div>
+    </div>
+    </div>
+    <div class="stats">$stats</div>
+    </section>
+    """
+}
+
+fn pairs(items: Vec<folio.content.Pair>) -> str {
+    let out = ""
+    for m in items { out.push("<div><strong>${m.value}</strong><span>${folio.markup.esc(m.label)}</span></div>") }
+    out
+}
+
+fn work() -> str {
+    let rows = ""
+    let studies = folio.content.studies()
+    for i in 0..studies.len() {
+        let s = studies[i]
+        let num = folio.markup.pad(i + 1)
+        rows.push("""
+            <li class="work-item" data-work-item data-reveal><a class="work-link" href="${folio.content.SITE}/work/${s.slug}">
+            <span class="work-idx">$num</span>
+            <div><h3 class="work-title">${folio.markup.esc(s.title)}</h3><p class="work-sum">${folio.markup.esc(s.summary)}</p></div>
+            <div class="work-meta"><span class="eyebrow">${folio.markup.esc(s.label)}</span>${folio.markup.tags(s.tags)}</div>
+            <div class="work-metrics-inline">${pairs(s.inline)}</div>
+            <span class="work-arrow" aria-hidden="true">${folio.markup.icon("right")}</span></a>
+            <template><p class="eyebrow">$num / ${s.preview}</p><div class="wp-metrics">${pairs(s.metrics)}</div></template></li>
+            """)
+    }
+    """
+    <section class="section gutter follows" id="work">
+    <div class="sec-head">${eyebrow("02", "Selected work")}<h2 data-split>Case studies<span class="count">(${folio.markup.pad(studies.len())})</span></h2></div>
+    <ul class="work-list" data-work-list>$rows</ul>
+    <div class="work-preview" aria-hidden="true"><div class="work-preview-inner"></div></div>
+    </section>
+    """
+}
+
+pub fn months(start: folio.content.Month, end: Option<folio.content.Month>, now: folio.content.Month) -> i64 {
+    let count = match end {
+        .Some(e) => (e.year - start.year) * 12 + e.month - start.month,
+        .None => (now.year - start.year) * 12 + now.month - start.month + 1,
+    }
+    std.num.max(count, 1)
+}
+
+pub fn duration(count: i64) -> str {
+    let years = count / 12
+    let rest = count % 12
+    let y = if years == 0 { "" } else if years == 1 { "1 yr" } else { "$years yrs" }
+    let m = if rest == 0 { "" } else if rest == 1 { "1 mo" } else { "$rest mos" }
+    if y == "" { m } else if m == "" { y } else { "$y $m" }
+}
+
+pub fn tenure(count: i64) -> str {
+    if count % 12 == 0 { "${count / 12}y" } else { "${count / 12}y ${count % 12}m" }
+}
+
+fn month_name(m: folio.content.Month) -> str {
+    let names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+    "${names[(m.month - 1).to_u64()]} ${m.year}"
+}
+
+fn since(m: folio.content.Month) -> str { "data-since=\"${m.year}-${m.month}\"" }
+
+fn kpi(p: folio.content.Pair) -> str {
+    let value = p.value.replace("+", "<sup>+</sup>").replace("%", "<sup>%</sup>")
+    "<div class=\"kpi\"><strong>$value</strong><span>${folio.markup.esc(p.label)}</span></div>"
+}
+
+fn role(r: folio.content.Role, now: folio.content.Month) -> str {
+    let current = r.end.is_none()
+    let kpis = ""
+    for k in r.kpis { kpis.push(kpi(k)) }
+    let points = ""
+    for p in r.points { points.push("<li>${folio.markup.bold(p)}</li>") }
+    let until = match r.end {
+        .Some(m) => month_name(m),
+        .None => "Present",
+    }
+    let live = if current { " ${since(r.start)}" } else { "" }
+    let node = if current { "node is-now" } else { "node" }
+    let card = if current { "role-card is-current" } else { "role-card" }
+    let mark = if current { "logo" } else { "logo alt" }
+    let badge = if current { " <span class=\"badge\"><span class=\"dot\"></span>Now</span>" } else { "" }
+    """
+    <article class="role" data-reveal><span class="$node" aria-hidden="true">’${r.start.year % 100}</span>
+    <div class="$card">${folio.markup.card_art("role-${r.company}")}
+    <span class="role-year" aria-hidden="true">${r.start.year}</span>
+    <div class="role-head"><span class="$mark" aria-hidden="true">${r.logo}</span><div><h3 class="role-company">${r.company}</h3><div class="role-title">${r.title}$badge</div></div></div>
+    <div class="role-sub"><span>${folio.markup.icon("calendar")}${month_name(r.start)} – $until <span class="chip-mini"$live>${duration(months(r.start, r.end, now))}</span></span><span>${folio.markup.icon("pin")}${r.place}</span></div>
+    <div class="kpis">$kpis</div>
+    <ul>$points</ul>
+    ${folio.markup.tags(r.tags)}
+    </div></article>
+    """
+}
+
+fn experience(now: folio.content.Month) -> str {
+    let roles = folio.content.roles()
+    let first = roles[roles.len() - 1].start
+    let cards = ""
+    for r in roles { cards.push(role(r, now)) }
+    let school = folio.content.school()
+    let cap = folio.markup.icon("cap", "1.8")
+    """
+    <section class="section gutter exp follows" id="experience">
+    <div class="exp-grid">
+    <div class="exp-side"><div class="exp-side-inner">
+    ${eyebrow("03", "Experience")}
+    <h2 data-split>Where I’ve <em class="muted">worked</em></h2>
+    <p data-reveal>${folio.markup.esc(folio.content.EXPERIENCE)}</p>
+    <div class="exp-summary" data-reveal><div><strong>${roles.len()}</strong><span>Companies</span></div><div><strong ${since(first)} data-short>${tenure(months(first, .None, now))}</strong><span>In production</span></div><div><strong>${folio.content.APPS}</strong><span>Apps shipped</span></div><div><strong>2</strong><span>Cities</span></div></div>
+    </div></div>
+    <div class="exp-roles" data-rail><span class="exp-rail" aria-hidden="true"><i></i></span>
+    $cards
+    <article class="role role-edu" data-reveal><span class="node" aria-hidden="true">$cap</span>
+    <div class="edu">${folio.markup.card_art(school.seed)}<span class="logo" aria-hidden="true">$cap</span>
+    <div><p class="eyebrow accent">Education</p><h3>${folio.markup.esc(school.degree)}</h3><p>${folio.markup.esc(folio.content.SCHOOL)}</p></div>
+    <div class="cgpa">${school.grade}<span>${school.scale}</span></div></div></article>
+    </div>
+    </div>
+    </section>
+    """
+}
+
+fn toolkit() -> str {
+    let layers = folio.content.layers()
+    let last = layers.len() - 1
+    let out = ""
+    for i in 0..layers.len() {
+        let l = layers[i]
+        let shape = folio.topo.stratum("stratum-$i-${l.name}", i == 0)
+        let class = if i == 0 { "stratum is-surface" } else if i == last { "stratum is-core" } else { "stratum" }
+        let heat = (i * 1000 + last / 2) / last
+        let depth = if heat == 1000 { "1" } else { "0.${folio.markup.pad(heat / 10)}${heat % 10}" }
+        let lines = ""
+        for d in shape.lines { lines.push("<path class=\"st-line\" d=\"$d\" vector-effect=\"non-scaling-stroke\"/>") }
+        let tools = ""
+        for t in l.tools { tools.push("<li>${folio.markup.esc(t)}</li>") }
+        out.push("""
+            <li class="$class" style="--h:$depth;--i:$i" data-stratum>
+            <svg class="st-shape" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path class="st-fill" d="${shape.fill}"/><path class="st-edge" d="${shape.edge}" vector-effect="non-scaling-stroke"/>$lines</svg>
+            <div class="st-meta"><span class="st-depth">−${folio.markup.pad(i)}</span><span class="st-role">${l.role}</span></div>
+            <h3 class="st-name">${folio.markup.esc(l.name)}</h3>
+            <ul class="st-items">$tools</ul><span class="st-count">${folio.markup.pad(l.tools.len())}</span></li>
+            """)
+    }
+    """
+    <section class="section gutter follows" id="toolkit">
+    <div class="sec-head">${eyebrow("04", "Toolkit")}<h2 data-split>The stack, <em>in strata</em></h2></div>
+    <div class="strata-wrap">
+    <div class="strata-legend" data-reveal><p class="eyebrow">Cross-section</p>
+    <p class="strata-note">A full stack, cut open: what users touch at the surface, what runs it underneath, and how I work at the core. The deeper the layer, the hotter it runs.</p>
+    <div class="strata-scale" aria-hidden="true"><span>Surface</span><i></i><span>Core</span></div></div>
+    <ol class="strata" aria-label="Toolkit, from surface to core">$out</ol>
+    </div>
+    </section>
+    """
+}
+
+fn blog() -> str {
+    let posts = folio.content.posts()
+    let top = posts[0]
+    let feature = folio.content.feature()
+    let checks = ""
+    for c in feature.checks { checks.push("<span><i>✓</i> ${folio.markup.esc(c)}</span>") }
+    let queue = ""
+    for i in 1..posts.len() {
+        let p = posts[i]
+        let chips = ""
+        for t in p.tags { chips.push("<span class=\"tag\">${folio.markup.esc(t)}</span>") }
+        queue.push("<li class=\"q-item\"><span class=\"q-num\">${p.num}</span><div><h3><a href=\"${folio.content.SITE}/blog/${p.slug}\">${folio.markup.esc(p.title)}</a></h3><div class=\"q-tags\"><span class=\"q-status pub\"><i></i>${p.date}</span>$chips</div></div></li>")
+    }
+    let count = folio.content.POST_COUNT
+    """
+    <section class="section gutter follows" id="blog">
+    <div class="sec-head">${eyebrow("05", "Blog")}<h2 data-split>Writing <em>&amp; learnings</em></h2></div>
+    <div class="notes-grid">
+    <a href="${folio.content.SITE}/blog/${top.slug}" class="note-feature" data-reveal>
+    <div class="note-cover">${folio.markup.art("topo", "0 0 600 420", "cover")}
+    <div class="note-cover-tl"><span class="is-latest"><i></i>Latest</span><span>${feature.topic}</span></div>
+    <div class="note-cover-code" aria-hidden="true"><span><b>$$</b> ${folio.markup.esc(feature.command)}</span><span>${folio.markup.esc(feature.output)}</span>$checks</div>
+    <span class="note-cover-num" aria-hidden="true">${top.num}</span></div>
+    <div class="note-body"><p class="note-meta eyebrow"><span>${top.date}</span><span>${feature.minutes} min read</span></p>
+    <h3>${folio.markup.esc(top.title)}</h3><p>${folio.markup.esc(feature.excerpt)}</p>
+    <span class="note-author"><span class="avatar avatar-sm" aria-hidden="true">${folio.content.INITIALS}</span>${folio.content.FIRST}</span>
+    ${folio.markup.tags(top.tags)}
+    <span class="note-cta">Read the post ${folio.markup.arrow("right")}</span></div></a>
+    <aside class="note-queue" data-reveal aria-label="More from the blog"><div class="note-queue-head"><p class="eyebrow">More from the blog</p><p class="eyebrow">$count posts</p></div>
+    <ol>$queue</ol>
+    ${folio.markup.pill("All posts ($count)", "${folio.content.SITE}/blog", "pill-ghost", "right")}</aside>
+    </div>
+    </section>
+    """
+}
+
+fn field(num: str, id: str, label: str, control: str) -> str {
+    "<div class=\"field\"><span class=\"fn\">$num</span><div class=\"fi\">$control<label for=\"f-$id\">$label</label></div></div>\n"
+}
+
+fn contact() -> str {
+    let mail = folio.content.EMAIL
+    let profiles = ""
+    for s in folio.content.socials() {
+        profiles.push("<a class=\"profile\" href=\"${s.href}\" target=\"_blank\" rel=\"noreferrer\">${folio.markup.card_art(s.seed)}<span class=\"profile-ic is-${s.id}\">${folio.markup.logo(s.id)}</span><span class=\"profile-txt\"><span class=\"eyebrow\">${s.name}</span><strong>${s.handle}</strong><span class=\"muted\">${folio.markup.esc(s.caption)}</span></span><span class=\"profile-arrow\" aria-hidden=\"true\">${folio.markup.arrow("out")}</span></a>")
+    }
+    let topics = ""
+    for t in folio.content.topics() {
+        let on = if t.value == "role" { " checked" } else { "" }
+        topics.push("<label><input type=\"radio\" name=\"topic\" value=\"${t.label}\"$on><span>${t.label}</span></label>")
+    }
+    let lines = folio.markup.art("static-topo", "0 0 1200 700", "contact")
+    """
+    <section class="contact gutter" id="contact">
+    <div class="contact-card" data-reveal>$lines
+    <div class="contact-top"><p class="eyebrow accent">06 / Contact</p><span class="status"><span class="dot" aria-hidden="true"></span><span class="status-k">Status</span><span class="status-rule" aria-hidden="true"></span><span class="status-v">${folio.markup.esc(folio.content.STATUS_LONG)}</span></span></div>
+    <h2 data-split>${folio.markup.accent(folio.content.INVITE)}</h2>
+    <div class="contact-grid">
+    <div class="contact-left">
+    <button class="copy-mail" type="button" aria-label="Copy email address $mail" data-copy="$mail"><span class="cm-ic" aria-hidden="true">${folio.markup.icon("mail")}</span><span class="cm-txt"><small>Email me</small><strong>$mail</strong></span><span class="cm-act" aria-live="polite">Copy</span></button>
+    <dl class="contact-meta"><div><dt class="eyebrow">Based in</dt><dd>${folio.content.PLACE}</dd></div><div><dt class="eyebrow">Local time</dt><dd><span data-clock="${folio.content.TIME_ZONE}">${folio.content.CITY}</span></dd></div><div><dt class="eyebrow">Phone</dt><dd><a href="tel:${folio.content.PHONE.replace(" ", "")}">${folio.content.PHONE}</a></dd></div></dl>
+    <div class="profiles">$profiles</div>
+    <div class="socials">${folio.markup.pill("Download résumé", resume(), "pill-ghost", "download")}</div>
+    </div>
+    <form class="form-card" data-mail="$mail">
+    <div class="form-card-head"><h3>Send a message</h3><span class="eyebrow muted">Opens in your email app</span></div>
+    <fieldset class="topics"><legend class="eyebrow">I’m reaching out about</legend><div class="topic-row" data-topics><span class="topic-ind" aria-hidden="true"></span>$topics</div></fieldset>
+    ${field("01", "name", "Your name", "<input id=\"f-name\" name=\"name\" type=\"text\" autocomplete=\"name\" placeholder=\" \" required>")}
+    ${field("02", "message", "What are you building?", "<textarea id=\"f-message\" name=\"message\" rows=\"4\" placeholder=\" \" required></textarea>")}
+    <div class="form-foot"><button class="send-btn" type="submit" data-state="idle"><span class="send-label">Write the email</span><span class="send-icon" aria-hidden="true">${folio.markup.icon("right", "2", "si-arrow")}</span></button></div>
+    <p class="form-note">Nothing is stored on this page. You send the email yourself.</p>
+    </form>
+    </div>
+    </div>
+    </section>
+    """
+}
+
+fn footer(now: folio.content.Month) -> str {
+    let links = ""
+    for s in folio.content.socials() {
+        links.push("<a href=\"${s.href}\" target=\"_blank\" rel=\"noreferrer\">${s.name} ${folio.markup.arrow("out")}</a>")
+    }
+    let lines = folio.markup.art("static-topo footer-topo", "0 0 1200 500", "footer")
+    """
+    <footer class="footer gutter">$lines
+    <div class="footer-mark" aria-hidden="true">${folio.content.BRAND}</div>
+    <div class="footer-row eyebrow"><span>© ${now.year} ${full_name()}</span>
+    <span class="footer-links">$links<a href="mailto:${folio.content.EMAIL}">Email ${folio.markup.arrow("out")}</a><a href="${folio.content.SITE}/blog">Blog</a><a href="${folio.content.SITE}/privacy">Privacy</a></span>
+    <a class="footer-btn" href="#top">Back to top ${folio.markup.arrow("up")}</a></div>
+    </footer>
+    """
+}
+
+pub fn render(css: str, now: folio.content.Month) -> str {
+    """
+    <!DOCTYPE html>
+    <html lang="en" data-theme="dark">
+    <head>
+    ${head(css)}</head>
+    <body>
+    <a href="#main" class="skip-link sr-only">Skip to content</a>
+    ${header()}${menu()}<main id="main">
+    ${hero()}${marquee()}${about()}${work()}${experience(now)}${toolkit()}${blog()}${contact()}</main>
+    ${footer(now)}</body>
+    </html>
+    """
+}
+
+pub struct Art { name: str, paths: str }
+
+pub fn art() -> Vec<Art> {
+    let out: Vec<Art> = [
+        Art { name: "menu", paths: folio.topo.backdrop("menu", 1200.0, 700.0, 1148.0, 720.0, 26) },
+        Art { name: "contact", paths: folio.topo.backdrop("contact", 1200.0, 700.0, 125.0, 720.0, 24) },
+        Art { name: "footer", paths: folio.topo.backdrop("footer", 1200.0, 500.0, 600.0, 760.0, 20) },
+        Art { name: "cover", paths: folio.topo.cover(folio.content.posts()[0].slug) },
+    ]
+    let seeds: Vec<str> = [folio.content.school().seed]
+    for r in folio.content.roles() { seeds.push("role-${r.company}") }
+    for s in folio.content.socials() { seeds.push(s.seed.clone()) }
+    for seed in seeds { out.push(Art { name: folio.markup.slug(seed), paths: folio.topo.card(seed) }) }
+    out
+}

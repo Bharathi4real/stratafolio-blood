@@ -1,0 +1,6 @@
+.blood/
+dist/
+.DS_Store
+*.o
+/folio
+.vscode/

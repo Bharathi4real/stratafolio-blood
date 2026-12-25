@@ -1,0 +1,85 @@
+namespace folio.hero
+
+@derive(Copy)
+struct Rgb { r: f64, g: f64, b: f64 }
+
+pub struct Theme { name: str, bg: Rgb, mid: Rgb, hot: Rgb, glow: Rgb, heat: f64, lines: f64 }
+
+fn linear(hex: u64) -> Rgb {
+    Rgb { r: decode(hex / 65536), g: decode(hex / 256 % 256), b: decode(hex % 256) }
+}
+
+fn decode(byte: u64) -> f64 {
+    let c = byte.to_f64() / 255.0
+    if c <= 0.04045 { c / 12.92 } else { std.f64.pow((c + 0.055) / 1.055, 2.4) }
+}
+
+pub fn themes() -> Vec<Theme> {
+    [
+        Theme { name: "dark", bg: linear(0x0b0b0d), mid: linear(0x1b1517), hot: linear(0xff5a1f), glow: linear(0xff9466), heat: 1.0, lines: 1.0 },
+        Theme { name: "light", bg: linear(0xf5f2eb), mid: linear(0xebe4d8), hot: linear(0xff6b35), glow: linear(0xffcfba), heat: 0.7, lines: 0.6 },
+    ]
+}
+
+/// GLSL smoothstep, which also accepts edges in falling order.
+fn smooth(from: f64, to: f64, x: f64) -> f64 {
+    let t = std.f64.clamp((x - from) / (to - from), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
+    Rgb { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t }
+}
+
+/// The noise is the slow part, so both themes share one height map.
+pub struct Terrain { w: u64, h: u64, f: Vec<f64> }
+
+pub fn terrain(w: u64, h: u64) -> Terrain {
+    let f: Vec<f64> = Vec.with_capacity(w * h)
+    let aspect = w.to_f64() / h.to_f64()
+    for j in 0..h {
+        let y = 1.0 - (j.to_f64() + 0.5) / h.to_f64()
+        for i in 0..w {
+            let x = (i.to_f64() + 0.5) / w.to_f64()
+            f.push(folio.noise.field(x * aspect, y, folio.noise.STILL_T))
+        }
+    }
+    Terrain { w, h, f }
+}
+
+fn byte(v: f64) -> u8 { std.f64.clamp(v * 255.0 + 0.5, 0.0, 255.0).to_u8() }
+
+pub fn render(t: Terrain, theme: Theme) -> Vec<u8> fails { image.Error } {
+    let pixels: Vec<u8> = Vec.with_capacity(t.w * t.h * 4)
+    let dust = 1u64
+    for j in 0..t.h {
+        let v = 1.0 - (j.to_f64() + 0.5) / t.h.to_f64()
+        for i in 0..t.w {
+            let u = (i.to_f64() + 0.5) / t.w.to_f64()
+            let at = j * t.w + i
+            let f = t.f[at]
+            let heat = smooth(1.05, 0.0, std.f64.hypot(u - 0.78, (v + 0.32) * 1.35))
+            let glow = smooth(0.32, 0.8, f) * heat
+            let c = mix(theme.bg, theme.mid, smooth(0.3, 0.85, f) * 0.7)
+            c = mix(c, theme.hot, glow * 0.85 * theme.heat)
+            let bloom = glow * glow * glow * 0.45 * theme.heat
+            c = Rgb { r: c.r + theme.glow.r * bloom, g: c.g + theme.glow.g * bloom, b: c.b + theme.glow.b * bloom }
+            let right = if i + 1 < t.w { t.f[at + 1] } else { t.f[at - 1] }
+            let below = if j + 1 < t.h { t.f[at + t.w] } else { t.f[at - t.w] }
+            let slope = 11.0 * (std.f64.max(f - right, right - f) + std.f64.max(f - below, below - f))
+            let off = std.f64.fract(f * 11.0) - 0.5
+            let away = std.f64.max(off, 0.0 - off) - (0.5 - slope)
+            let line = 1.0 - smooth(0.0, slope * 1.2 + 0.000001, away)
+            c = mix(c, theme.hot, line * theme.lines * (0.07 + heat * 0.45))
+            let edge = smooth(1.25, 0.25, std.f64.hypot(u - 0.55, v - 0.45))
+            c = mix(theme.bg, c, 0.55 + 0.45 * edge)
+            dust = (dust * 48271) % 2147483647
+            let grain = (dust.to_f64() / 2147483647.0 - 0.5) * 0.008
+            pixels.push(byte(c.r + grain))
+            pixels.push(byte(c.g + grain))
+            pixels.push(byte(c.b + grain))
+            pixels.push(255)
+        }
+    }
+    image.jpeg_encode_420(image.Image { w: t.w.to_u32(), h: t.h.to_u32(), pixels }, 70)?
+}

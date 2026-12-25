@@ -1,0 +1,28 @@
+namespace folio.topo
+
+// The files in testdata were written by Stratafolio's lib/topo.ts.
+
+fn golden(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.read_text("testdata/$name.txt")?
+}
+
+test "backdrops match the Next.js site" {
+    provide { std.sys.Host } {
+        assert backdrop("footer", 1200.0, 500.0, 600.0, 760.0, 20) == golden("footer")?
+        assert backdrop("contact", 1200.0, 700.0, 125.0, 720.0, 24) == golden("contact")?
+        assert backdrop("menu", 1200.0, 700.0, 1148.0, 720.0, 26) == golden("menu")?
+    }
+}
+
+test "card and cover art match the Next.js site" {
+    provide { std.sys.Host } {
+        assert card("role-Northwind Labs") == golden("card")?
+        assert cover("nextjs-route-by-route") == golden("cover")?
+    }
+}
+
+test "strata match the Next.js site" {
+    provide { std.sys.Host } {
+        assert stratum("stratum-1-Frontend", false).fill == golden("strata")?
+    }
+}

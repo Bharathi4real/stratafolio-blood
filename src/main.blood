@@ -1,0 +1,32 @@
+namespace folio
+
+fn copy(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(to, std.sys.Fs.read(from)?)?
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, image.Error } {
+    provide { std.sys.Host } {
+        let today = std.time.civil_from_days(std.sys.Clock.wall().ns / 86400000000000)
+        let now = folio.content.Month { year: today.year.to_i64(), month: today.month.to_i64() }
+        std.sys.Fs.make_dir_all("dist/fonts")?
+        std.sys.Fs.make_dir_all("dist/art")?
+        let html = folio.page.render(std.sys.Fs.read_text("assets/site.css")?, now)
+        std.sys.write_text("dist/index.html", html)?
+        for a in folio.page.art() { std.sys.write_text("dist/art/${a.name}.txt", a.paths)? }
+        for name in ["site.js", "favicon.ico", "icon.svg"] { copy("assets/$name", "dist/$name")? }
+        for font in std.sys.Fs.list("assets/fonts")? { copy("assets/fonts/${font.name}", "dist/fonts/${font.name}")? }
+        std.sys.Stdio.write_out("dist/index.html  ${html.len() / 1024} KB\n")?
+
+        // The height map is slow to draw and never changes, so finished stills are kept.
+        for (shape, w, h) in [("wide", 1600u64, 900u64), ("tall", 720u64, 1280u64)] {
+            if std.sys.Fs.exists("dist/hero-$shape-light.jpg")? { continue }
+            let map = folio.hero.terrain(w, h)
+            for theme in folio.hero.themes() {
+                let bytes = folio.hero.render(map, theme)?
+                let path = "dist/hero-$shape-${theme.name}.jpg"
+                std.sys.Stdio.write_out("$path  ${bytes.len() / 1024} KB\n")?
+                std.sys.Fs.write(path, bytes)?
+            }
+        }
+    }
+}

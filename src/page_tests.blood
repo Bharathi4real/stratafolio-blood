@@ -1,0 +1,23 @@
+namespace folio.page
+
+const DEC: folio.content.Month = folio.content.Month { year: 2026, month: 12 }
+
+test "durations read like the Next.js site" {
+    let start = folio.content.Month { year: 2026, month: 3 }
+    assert duration(months(start, .None, DEC)) == "10 mos"
+    let before = folio.content.Month { year: 2024, month: 7 }
+    assert duration(months(before, .Some(start), DEC)) == "1 yr 8 mos"
+    assert tenure(months(before, .None, DEC)) == "2y 6m"
+}
+
+test "content is escaped before accents are added" {
+    assert folio.markup.accent("a <b> & *c*") == "a &lt;b&gt; &amp; <em>c</em>"
+    assert folio.markup.bold("**8+ repos**") == "<b>8+ repos</b>"
+}
+
+test "every section the menu links to is on the page" {
+    let html = render("", DEC)
+    for s in folio.content.sections() { assert html.contains("id=\"${s.id}\"") }
+    for p in folio.content.posts() { assert html.contains(p.slug) }
+    for s in folio.content.studies() { assert html.contains(s.slug) }
+}

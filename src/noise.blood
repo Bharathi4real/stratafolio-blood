@@ -1,0 +1,89 @@
+/// snoise is Ashima Arts' 3D simplex noise (MIT).
+namespace folio.noise
+
+pub const STILL_T: f64 = 0.42
+
+fn mod289(x: f64) -> f64 { x - std.f64.floor(x * (1.0 / 289.0)) * 289.0 }
+fn permute(x: f64) -> f64 { mod289((x * 34.0 + 1.0) * x) }
+fn at_least(a: f64, b: f64) -> f64 { if a >= b { 1.0 } else { 0.0 } }
+fn lesser(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+fn larger(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+fn size(x: f64) -> f64 { if x < 0.0 { 0.0 - x } else { x } }
+
+fn corner(x: f64, y: f64, z: f64, ix: f64, iy: f64, iz: f64) -> f64 {
+    let m = 0.6 - (x * x + y * y + z * z)
+    if m <= 0.0 { return 0.0 }
+    let n = 0.142857142857
+    let nsx = n * 2.0
+    let nsy = n * 0.5 - 1.0
+    let p = permute(permute(permute(iz) + iy) + ix)
+    let j = p - 49.0 * std.f64.floor(p * n * n)
+    let gx = std.f64.floor(j * n)
+    let gy = std.f64.floor(j - 7.0 * gx)
+    let ax = gx * nsx + nsy
+    let ay = gy * nsx + nsy
+    let h = 1.0 - size(ax) - size(ay)
+    let sh = if h <= 0.0 { -1.0 } else { 0.0 }
+    let px = ax + (std.f64.floor(ax) * 2.0 + 1.0) * sh
+    let py = ay + (std.f64.floor(ay) * 2.0 + 1.0) * sh
+    let norm = 1.79284291400159 - 0.85373472095314 * (px * px + py * py + h * h)
+    let m2 = m * m
+    m2 * m2 * (px * norm * x + py * norm * y + h * norm * z)
+}
+
+pub fn snoise(vx: f64, vy: f64, vz: f64) -> f64 {
+    let cx = 1.0 / 6.0
+    let cy = 1.0 / 3.0
+    let s = (vx + vy + vz) * cy
+    let fx = std.f64.floor(vx + s)
+    let fy = std.f64.floor(vy + s)
+    let fz = std.f64.floor(vz + s)
+    let t = (fx + fy + fz) * cx
+    let x = vx - fx + t
+    let y = vy - fy + t
+    let z = vz - fz + t
+    let gx = at_least(x, y)
+    let gy = at_least(y, z)
+    let gz = at_least(z, x)
+    let lx = 1.0 - gx
+    let ly = 1.0 - gy
+    let lz = 1.0 - gz
+    let ax = lesser(gx, lz)
+    let ay = lesser(gy, lx)
+    let az = lesser(gz, ly)
+    let bx = larger(gx, lz)
+    let by = larger(gy, lx)
+    let bz = larger(gz, ly)
+    let ix = mod289(fx)
+    let iy = mod289(fy)
+    let iz = mod289(fz)
+    let sum = corner(x, y, z, ix, iy, iz)
+    sum += corner(x - ax + cx, y - ay + cx, z - az + cx, ix + ax, iy + ay, iz + az)
+    sum += corner(x - bx + cy, y - by + cy, z - bz + cy, ix + bx, iy + by, iz + bz)
+    sum += corner(x - 0.5, y - 0.5, z - 0.5, ix + 1.0, iy + 1.0, iz + 1.0)
+    42.0 * sum
+}
+
+pub fn fbm(x0: f64, y0: f64, z0: f64) -> f64 {
+    let x = x0
+    let y = y0
+    let z = z0
+    let v = 0.0
+    let a = 0.5
+    for _ in 0..5u64 {
+        v += a * snoise(x, y, z)
+        x = x * 2.02
+        y = y * 2.02
+        z = z * 2.02
+        a = a * 0.5
+    }
+    v
+}
+
+pub fn field(px: f64, py: f64, t: f64) -> f64 {
+    let qx = fbm(px * 0.7, py * 0.7, t)
+    let qy = fbm(px * 0.7 + 5.2, py * 0.7 + 1.3, t)
+    let rx = fbm(px * 0.8 + 1.5 * qx + 1.7, py * 0.8 + 1.5 * qy + 9.2, t * 1.3)
+    let ry = fbm(px * 0.8 + 1.5 * qx + 8.3, py * 0.8 + 1.5 * qy + 2.8, t * 1.1)
+    fbm(px * 0.75 + 1.4 * rx, py * 0.75 + 1.4 * ry, t * 0.7) * 0.5 + 0.5
+}
